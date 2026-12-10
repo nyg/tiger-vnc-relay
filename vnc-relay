@@ -1,0 +1,64 @@
+#!/usr/bin/python
+# Tiger's AppleVNCServer (ARD 2.2) announces RFB 3.889 and offers security types 30 (Apple's Diffie-Hellman login) and
+# 2 (VNC password). Screen Sharing picks type 30, which Tiger refuses unless the account has ARD access, and TigerVNC
+# rejects its 512-bit key. This relay, started by launchd for each connection, announces RFB 3.8 and offers only
+# type 2, then passes everything else through. Python 2.3 (Tiger's).
+import select, socket, struct, syslog
+
+SERVER = ('127.0.0.1', 5900)
+VERSION = 'RFB 003.008\n'
+VNC_AUTH = 2
+
+
+def read(sock, n):
+    data = ''
+    while len(data) < n:
+        chunk = sock.recv(n - len(data))
+        if not chunk:
+            raise EOFError('connection closed during the handshake')
+        data += chunk
+    return data
+
+
+def handshake(client, server):
+    read(server, 12)
+    client.sendall(VERSION)
+    version = read(client, 12)
+    server.sendall(version)
+    if version < 'RFB 003.007':
+        return
+    count = ord(read(server, 1))
+    if count == 0:
+        length = read(server, 4)
+        client.sendall(chr(0) + length + read(server, struct.unpack('>I', length)[0]))
+        raise EOFError('the server refused the connection')
+    if chr(VNC_AUTH) not in read(server, count):
+        raise EOFError('the server does not offer VNC password authentication')
+    client.sendall(chr(1) + chr(VNC_AUTH))
+
+
+def pump(a, b):
+    peer = {a: b, b: a}
+    while 1:
+        for sock in select.select([a, b], [], [])[0]:
+            data = sock.recv(65536)
+            if not data:
+                return
+            peer[sock].sendall(data)
+
+
+def main():
+    syslog.openlog('vnc-relay')
+    client = socket.fromfd(0, socket.AF_INET, socket.SOCK_STREAM)
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        server.connect(SERVER)
+        for sock in client, server:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        handshake(client, server)
+        pump(client, server)
+    except (EOFError, socket.error), e:
+        syslog.syslog(syslog.LOG_NOTICE, str(e))
+
+
+main()
