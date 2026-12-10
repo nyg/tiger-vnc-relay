@@ -28,12 +28,12 @@ Screen Sharing first warns that it can't verify the server's authenticity, becau
 2. Copy this folder to Tiger and run, from it:
 
    ```sh
-   sudo ./install
+   sudo sh install
    ```
 
    It asks for a VNC password, sets it and starts the relay. Only the first 8 characters of the password count.
 
-To change the VNC password later, run `sudo ./set-vnc-password`.
+To change the VNC password later, run `sudo sh set-vnc-password`.
 
 ### Use
 
@@ -42,7 +42,7 @@ In Screen Sharing, connect to `vnc://your-tiger-mac:5901` and enter the VNC pass
 ### Uninstall
 
 ```sh
-sudo ./uninstall
+sudo sh uninstall
 ```
 
 It removes the relay, deletes the VNC password and turns VNC password access off. Apple Remote Desktop stays on: turn it off in System Preferences > Sharing.
