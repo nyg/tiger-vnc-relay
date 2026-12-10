@@ -4,56 +4,64 @@ Lets current macOS Screen Sharing connect to a Mac running Mac OS X 10.4 Tiger.
 
 ## Why
 
-Tiger's built-in VNC server (Apple Remote Desktop client 2.2) announces RFB 3.889 and offers two logins: Apple's Diffie-Hellman login (security type 30) and the VNC password (type 2). Screen Sharing always picks type 30 and never falls back to type 2. Tiger refuses type 30 for accounts without Apple Remote Desktop access, so Screen Sharing ends with "Connection failed".
+Tiger's built-in VNC server (Apple Remote Desktop client 2.2) offers two logins: Apple's login with a Tiger account name and password (security type 30), and the VNC password (type 2). Screen Sharing always picks Apple's login and never falls back to the VNC password. Tiger refuses Apple's login for accounts without Apple Remote Desktop access, and no account has it by default, so Screen Sharing ends with "Connection failed".
 
-`vnc-relay` sits in front of the server on port 5901. It announces RFB 3.8, offers only the VNC password, and passes everything else through to the server on `127.0.0.1:5900`. Apple Remote Desktop access stays off, and your account password is never sent.
+There are two ways in: give your account ARD access, or install the relay and log in with the VNC password.
 
-## Install
+## Option 1: give your account ARD access
 
-On the Tiger Mac, with the three files in the current folder:
+No install needed.
 
-1. Turn on Apple Remote Desktop in System Preferences > Sharing.
-2. Set the VNC password. Only its first 8 characters count.
+1. On Tiger, open System Preferences > Sharing and turn on Apple Remote Desktop.
+2. Click Access Privileges… and tick your account, with Observe and Control.
+3. In Screen Sharing, connect to `vnc://your-tiger-mac` and log in with your Tiger account name and password.
+
+Screen Sharing first warns that it can't verify the server's authenticity, because this login method dates from macOS 10.12 or earlier. Click Continue.
+
+## Option 2: the relay
+
+`vnc-relay` listens on port 5901 in front of Tiger's VNC server. It offers Screen Sharing only the VNC password, then passes everything through to the server on `127.0.0.1:5900`. No account needs ARD access, and your Tiger password is never sent.
+
+### Install
+
+1. On Tiger, open System Preferences > Sharing and turn on Apple Remote Desktop. No account needs access privileges.
+2. Copy this folder to Tiger and run, from it:
 
    ```sh
-   sudo ./set-vnc-password
+   sudo ./install
    ```
 
-3. Install the relay and its launchd job:
+   It asks for a VNC password, sets it and starts the relay. Only the first 8 characters of the password count.
 
-   ```sh
-   sudo mkdir -p /usr/local/sbin
-   sudo cp vnc-relay /usr/local/sbin/
-   sudo cp local.vnc-relay.plist /Library/LaunchDaemons/
-   sudo launchctl load /Library/LaunchDaemons/local.vnc-relay.plist
-   ```
+To change the VNC password later, run `sudo ./set-vnc-password`.
 
-## Use
+### Use
 
-In Screen Sharing, connect to `vnc://your-tiger-mac:5901` and enter the VNC password. No user name is needed.
+In Screen Sharing, connect to `vnc://your-tiger-mac:5901` and enter the VNC password. There is no user name: the VNC password belongs to the Mac, not to an account.
 
-## Files
+### Uninstall
+
+```sh
+sudo ./uninstall
+```
+
+It removes the relay, deletes the VNC password and turns VNC password access off. Apple Remote Desktop stays on: turn it off in System Preferences > Sharing.
+
+### Files
 
 | File | What it does |
 |---|---|
-| `vnc-relay` | The relay. launchd starts it for each connection; it uses Tiger's own Python 2.3. |
+| `vnc-relay` | The relay, in Python 2.3, Tiger's own. launchd starts it for each connection. |
 | `local.vnc-relay.plist` | The launchd job: listens on port 5901 and runs the relay as `nobody`. |
-| `set-vnc-password` | Writes the VNC password in the format ARD 2.2 reads, turns on VNC password access and restarts the agent. ARD 2.2's own `kickstart -setvncpw` writes a password that never authenticates. |
+| `set-vnc-password` | Writes the VNC password in the format ARD 2.2 reads, turns on VNC password access and restarts the ARD agent. ARD 2.2's own `kickstart -setvncpw` writes a password that never authenticates. |
+| `install` | Runs `set-vnc-password`, copies the relay to `/usr/local/sbin` and its job to `/Library/LaunchDaemons`, and loads the job. |
+| `uninstall` | Undoes `install`. |
 
-## Notes
+### Notes
 
 - The session is not encrypted. Use it on a network you trust, or tunnel it over SSH.
 - AppleVNCServer still checks the login the client picks: a client that asks for no authentication through the relay is disconnected.
 - Errors are logged to syslog as `vnc-relay`.
-- Without the relay: give your account access in System Preferences > Sharing > Apple Remote Desktop > Access Privileges, then connect to `vnc://you@your-tiger-mac` with your Tiger login. Screen Sharing first warns that it can't verify the server's authenticity, because the login method dates from macOS 10.12 or earlier.
-- TigerVNC rejects the 512-bit Diffie-Hellman key of type 30 ("DH key is too short"). It can use the VNC password directly with `SecurityTypes=VncAuth`.
-
-## Uninstall
-
-```sh
-sudo launchctl unload /Library/LaunchDaemons/local.vnc-relay.plist
-sudo rm /Library/LaunchDaemons/local.vnc-relay.plist /usr/local/sbin/vnc-relay
-```
 
 Tested on an iMac G5 with Mac OS X 10.4.11, connecting from macOS 27.
 

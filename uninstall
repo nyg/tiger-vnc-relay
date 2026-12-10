@@ -1,0 +1,8 @@
+#!/bin/sh
+[ "$(id -u)" = 0 ] || { echo 'run with sudo' >&2; exit 1; }
+plist=/Library/LaunchDaemons/local.vnc-relay.plist
+kickstart=/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart
+
+[ -f "$plist" ] && launchctl unload "$plist"
+rm -f "$plist" /usr/local/sbin/vnc-relay /Library/Preferences/com.apple.VNCSettings.txt
+$kickstart -configure -clientopts -setvnclegacy -vnclegacy no -restart -agent >/dev/null && echo 'vnc-relay removed, VNC password access off'

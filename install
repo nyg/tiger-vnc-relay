@@ -1,0 +1,14 @@
+#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+[ "$(id -u)" = 0 ] || { echo 'run with sudo' >&2; exit 1; }
+plist=/Library/LaunchDaemons/local.vnc-relay.plist
+
+sh ./set-vnc-password || exit 1
+mkdir -p /usr/local/sbin
+cp vnc-relay /usr/local/sbin/vnc-relay
+cp local.vnc-relay.plist "$plist"
+chown root:wheel /usr/local/sbin/vnc-relay "$plist"
+chmod 755 /usr/local/sbin/vnc-relay
+chmod 644 "$plist"
+launchctl unload "$plist" 2>/dev/null
+launchctl load "$plist" && echo 'vnc-relay listening on port 5901'

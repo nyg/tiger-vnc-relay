@@ -1,8 +1,8 @@
 #!/usr/bin/python
 # Tiger's AppleVNCServer (ARD 2.2) announces RFB 3.889 and offers security types 30 (Apple's Diffie-Hellman login) and
-# 2 (VNC password). Screen Sharing picks type 30, which Tiger refuses unless the account has ARD access, and TigerVNC
-# rejects its 512-bit key. This relay, started by launchd for each connection, announces RFB 3.8 and offers only
-# type 2, then passes everything else through. Python 2.3 (Tiger's).
+# 2 (VNC password). Screen Sharing picks type 30, which Tiger refuses unless the account has ARD access. This relay,
+# started by launchd for each connection, announces RFB 3.8 and offers only type 2, then passes everything else
+# through. Python 2.3 (Tiger's).
 import select, socket, struct, syslog
 
 SERVER = ('127.0.0.1', 5900)
